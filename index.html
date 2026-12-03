@@ -571,18 +571,39 @@ html[dir="rtl"] .loc-list dt { font-size:.85rem; letter-spacing:0; }
 .loc-link { color:var(--brand-deep); font-weight:600; }
 .loc-stars { color:#f5a623; letter-spacing:.08em; }
 a.loc-ghost { text-decoration:none; }
+.loc-map.is-active { border-color:var(--brand-light); }
 .loc-map {
-  position:relative; width:100%; min-width:0; display:flex; flex-direction:column; border-radius:var(--radius-card-lg); overflow:hidden;
+  position:relative; isolation:isolate; z-index:0; width:100%; min-width:0; display:flex; flex-direction:column; border-radius:var(--radius-card-lg); overflow:hidden;
   background:var(--background); border:1px solid var(--hairline); box-shadow:0 18px 40px -26px rgba(15,47,99,.35);
 }
 .loc-map-stage { position:relative; height:clamp(19rem, 72vw, 24rem); background:linear-gradient(180deg, #eaf1fb, #dbe7f7); }
 @media (min-width:1024px) { .loc-map-stage { flex:1; height:auto; min-height:26rem; } }
-.loc-map-frame { position:absolute; inset:0; width:100%; height:100%; border:0; }
-.loc-map-link { position:absolute; inset:0; z-index:2; display:block; }
-.loc-map-link:focus-visible { outline:3px solid var(--brand); outline-offset:-3px; }
-.loc-map-card { position:absolute; top:.75rem; left:.75rem; max-width:calc(100% - 1.5rem); display:flex; flex-direction:column; align-items:flex-start; gap:.2rem; padding:.7rem .9rem; border-radius:.75rem; background:#fff; color:var(--ink); font-size:.8rem; line-height:1.45; box-shadow:0 8px 24px -10px rgba(15,47,99,.45); }
+.loc-map-canvas { position:absolute; inset:0; font:inherit; background:#f2f4f7; }
+/* crisp cartography: OSM tiles shown unfiltered (full-contrast street names, districts & landmarks) */
+.loc-map-canvas .leaflet-control-attribution { font-size:.62rem; background:rgba(255,255,255,.85); border-radius:.4rem 0 0 0; }
+.loc-map-canvas .leaflet-top.leaflet-right { margin:.25rem; }
+.loc-map-canvas .leaflet-bar a { width:2.4rem; height:2.4rem; line-height:2.4rem; font-size:1.25rem; color:var(--brand-deep); }
+.loc-map-canvas .leaflet-bar a:hover { color:var(--brand); background:#f5f8fd; }
+.loc-map-canvas .leaflet-bar { border:0; box-shadow:0 8px 24px -10px rgba(15,47,99,.45); border-radius:.75rem; overflow:hidden; }
+/* transient interaction hint */
+.loc-hint {
+  position:absolute; z-index:600; left:50%; bottom:1.75rem; translate:-50% .5rem; max-width:calc(100% - 2rem); width:max-content;
+  padding:.5rem .9rem; border-radius:var(--radius-pill); background:rgba(15,47,99,.86); color:#fff; font-size:.8rem; line-height:1.4; text-align:center;
+  opacity:0; pointer-events:none; transition:opacity .25s, translate .35s var(--ease-expo);
+}
+.loc-hint.is-on { opacity:1; translate:-50% 0; }
+.loc-map-card { position:absolute; z-index:500; bottom:1.5rem; left:.75rem; max-width:calc(100% - 4.75rem); display:flex; flex-direction:column; align-items:flex-start; gap:.2rem; padding:.7rem .9rem; border-radius:.75rem; background:#fff; color:var(--ink); font-size:.8rem; line-height:1.45; box-shadow:0 8px 24px -10px rgba(15,47,99,.45); }
+.loc-map-card:focus-visible { outline:2px solid var(--brand); outline-offset:2px; }
+.loc-recenter { display:grid; place-items:center; cursor:pointer; background:#fff; border:0; width:2.4rem; height:2.4rem; padding:0; color:var(--brand-deep); }
+.loc-recenter svg { width:1.15rem; height:1.15rem; }
 .loc-map-card strong { display:inline-flex; align-items:center; gap:.4rem; color:var(--brand); font-size:.9rem; }
 .loc-map-card svg { width:.95rem; height:.95rem; flex:none; }
+.loc-map-fallback { position:absolute; inset:0; display:grid; place-items:center; padding:1.5rem; text-align:center; color:var(--brand-deep); font-size:.95rem; line-height:1.7; }
+.loc-pin { filter:drop-shadow(0 6px 10px rgba(15,47,99,.35)); }
+.loc-pin svg { width:100%; height:100%; display:block; }
+.loc-map-canvas .leaflet-popup-content-wrapper { border-radius:.9rem; box-shadow:0 18px 40px -18px rgba(15,47,99,.45); }
+.loc-map-canvas .leaflet-popup-content { margin:.8rem 1rem; font-family:inherit; font-size:.85rem; line-height:1.6; color:var(--ink); text-align:center; }
+.loc-pop strong { display:block; color:var(--brand-deep); font-size:.95rem; margin-bottom:.15rem; }
 .loc-map-fallback { position:absolute; inset:0; display:grid; place-items:center; padding:1.5rem; text-align:center; color:var(--brand-deep); font-size:.95rem; line-height:1.7; }
 /* attached bottom bar: address (reading-start side) + directions (opposite side) */
 .loc-bar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.85rem 1.1rem; border-top:1px solid var(--hairline); background:var(--background); }
@@ -731,6 +752,9 @@ html[dir="rtl"] .wa-tip { transform:translateX(-8px); font-size:.82rem; }
 }
 </style>
 <noscript><style>.loader{display:none}</style></noscript>
+<!-- Leaflet (interactive OpenStreetMap map in the location section) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+<script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 </head>
 <body>
 
@@ -959,23 +983,15 @@ html[dir="rtl"] .wa-tip { transform:translateX(-8px); font-size:.82rem; }
       </div>
       <div class="loc-map" data-iv="y:40" data-iv-delay="120" data-iv-cfg="180,26">
         <div class="loc-map-stage">
-          <!-- Shown behind the iframe, so the card is never blank if Google Maps is slow or blocked -->
-          <p class="loc-map-fallback" data-i18n="location.fallback"></p>
-          <!-- GOOGLE MAPS EMBED
-               To use the official embed: open the clinic in Google Maps > Share > "Embed a map" >
-               copy the HTML, then replace ONLY the src="..." value below with the one you copied. -->
-          <iframe class="loc-map-frame" id="locMap"
-            src="https://maps.google.com/maps?q=35.534688,6.184172&amp;z=17&amp;hl=ar&amp;output=embed"
-            title="Harkati Dental Clinic — Google Maps" loading="lazy" allowfullscreen
-            referrerpolicy="no-referrer-when-downgrade" data-i18n-attr="title:location.mapTitle"></iframe>
-          <!-- The whole map is one link: a tap anywhere opens the clinic in Google Maps in a new tab -->
-          <a class="loc-map-link" href="https://www.google.com/maps/search/?api=1&amp;query=35.534688,6.184172" target="_blank" rel="noopener noreferrer">
-            <span class="loc-map-card">
-              <strong><span data-i18n="location.btn"></span><svg aria-hidden="true"><use href="#i-external"/></svg></strong>
-              <bdi dir="ltr">G5MM+VMF, Rue des Coopératives, Batna</bdi>
-              <bdi dir="ltr">0672 97 71 09</bdi>
-            </span>
+          <!-- Scroll-safe map: the wheel and one-finger swipes scroll the PAGE; zoom with +/-, Ctrl + wheel,
+               double-click or two-finger pinch. On touch screens, tap the map once to pan it. -->
+          <div class="loc-map-canvas" id="locMap" dir="ltr" role="region" data-i18n-attr="aria-label:location.mapTitle"></div>
+          <a class="loc-map-card" href="https://www.google.com/maps/search/?api=1&amp;query=35.534688,6.184172" target="_blank" rel="noopener noreferrer">
+            <strong><span data-i18n="location.btn"></span><svg aria-hidden="true"><use href="#i-external"/></svg></strong>
+            <bdi dir="ltr">G5MM+VMF, Rue des Coopératives, Batna</bdi>
+            <bdi dir="ltr">0672 97 71 09</bdi>
           </a>
+          <p class="loc-hint" id="locHint" aria-hidden="true"></p>
         </div>
         <div class="loc-bar">
           <p class="loc-bar-addr">
@@ -1093,7 +1109,7 @@ const CLINIC = {
   // Pre-filled message used by EVERY WhatsApp link on the site (both languages).
   waMessage: 'سلام عليكم ارغب في حجز موعد',
   email: 'contact@harkatidental.dz',
-  // Map: the embedded iframe lives in the #location section; these links drive the buttons.
+  // Map: interactive Leaflet + OpenStreetMap (no API key); the links open Google Maps.
   // Plus code G5MM+VMF, Rue des Coopératives, Batna
   maps: {
     lat: 35.534688,
@@ -1291,7 +1307,7 @@ const I18N = {
     location: {
       eyebrow: 'موقعنا',
       title: ['موقع العيادة', 'وسهولة الوصول'],
-      sub: 'موقع مركزي يسهل الوصول إليه. اضغط على الخريطة لفتح موقع العيادة مباشرة في خرائط غوغل.',
+      sub: 'موقع مركزي يسهل الوصول إليه. كبّر الخريطة وصغّرها لمعرفة الموقع، أو افتحه مباشرة في خرائط غوغل.',
       addressLabel: 'العنوان',
       address: 'G5MM+VMF، شارع التعاونيات (Rue des Coopératives)، باتنة — حي 742 مسكن',
       hoursLabel: 'ساعات العمل',
@@ -1312,6 +1328,7 @@ const I18N = {
       copied: 'تم النسخ',
       copyFail: 'تعذّر النسخ',
       mapTitle: 'خريطة موقع Harkati Dental Clinic',
+      recenter: 'العودة إلى موقع العيادة',
       popupTitle: 'Harkati Dental Clinic',
       popup: 'باتنة، حي 742 مسكن — G5MM+VMF',
       fallback: 'G5MM+VMF، باتنة — إن لم تظهر الخريطة استخدم زر «فتح في خرائط Google».',
@@ -1463,7 +1480,7 @@ const I18N = {
     location: {
       eyebrow: 'Our location',
       title: ['Clinic location', '& easy access'],
-      sub: 'A central, easy-to-reach location. Tap the map to open the clinic straight in Google Maps.',
+      sub: 'A central, easy-to-reach location. Zoom the map to find us, or open the clinic straight in Google Maps.',
       addressLabel: 'Address',
       address: 'G5MM+VMF, Rue des Coopératives, Batna — Cité 742 Logements',
       hoursLabel: 'Opening hours',
@@ -1484,6 +1501,7 @@ const I18N = {
       copied: 'Copied',
       copyFail: "Couldn't copy",
       mapTitle: 'Interactive map of the clinic location',
+      recenter: 'Back to the clinic',
       popupTitle: 'Harkati Dental Clinic',
       popup: 'Batna, Cité 742 Logements — G5MM+VMF',
       fallback: 'G5MM+VMF, Batna — if the map does not appear, use the “Open in Google Maps” button.',
@@ -1833,7 +1851,7 @@ function renderStatic() {
   $('#fClinic').innerHTML = clinicAnchors.map((h, i) => `<li><a href="${h}" data-i18n="footer.clinic.${i}"></a></li>`).join('');
   $('#fHours').innerHTML = I18N.en.footer.hours.map((_, i) => `<li data-i18n="footer.hours.${i}"></li>`).join('');
 
-  /* location: Google Maps + directions links (the map is a plain iframe) */
+  /* location: Google Maps + directions links (the map itself is built in initLocation) */
   $('#locMapsBtn').href = CLINIC.maps.link;
   $('#locDirBtn').href = CLINIC.maps.directions;
   const social = CLINIC.social.map((s) => `<li><a href="${esc(s.href)}" target="${s.href === '#' ? '_self' : '_blank'}" rel="noopener noreferrer" data-i18n="footer.social.${s.key}"></a></li>`).join('');
@@ -2244,7 +2262,7 @@ function initFaq() {
   });
 }
 
-/* ---------- Location: copy address + opening hours ---------- */
+/* ---------- Location: copy address, opening hours, Leaflet map ---------- */
 function initLocation() {
   /* copy address with short "copied" feedback */
   const copyBtn = $('#locCopy'), copyLbl = copyBtn.querySelector('span'), status = $('#locCopyStatus');
@@ -2300,9 +2318,98 @@ function initLocation() {
   renderHours();
   setInterval(() => { if (!document.hidden) renderHours(); }, 60000);
 
+  /* interactive map — built when the section nears the viewport */
+  const el = $('#locMap'), hint = $('#locHint'), mapCard = el.closest('.loc-map');
+  const { lat, lng, zoom } = CLINIC.maps;
+  /* touch-first devices: one finger always scrolls the page; tap the map to enable panning */
+  const COARSE = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  let recenterBtn = null;
+  let map = null, marker = null, active = false, hintTimer = 0, hintKey = '';
+  const showHint = (key, ms = 1800) => {
+    hintKey = key; hint.textContent = t(`location.${key}`); hint.classList.add('is-on');
+    clearTimeout(hintTimer);
+    if (ms) hintTimer = setTimeout(() => { hint.classList.remove('is-on'); hintKey = ''; }, ms);
+  };
+  const setActive = (on) => {
+    if (!map || active === on) return;
+    active = on;
+    on ? map.dragging.enable() : map.dragging.disable(); /* Leaflet switches touch-action: none ↔ pan-x pan-y */
+    mapCard.classList.toggle('is-active', on);
+    if (on) showHint('hintActive', 0); else hint.classList.remove('is-on');
+  };
+  const popupHtml = () => `<div class="loc-pop" dir="${isRTL() ? 'rtl' : 'ltr'}"><strong>${esc(t('location.popupTitle'))}</strong>${esc(t('location.popup'))}</div>`;
+  const build = () => {
+    if (map) return;
+    if (!window.L) {
+      el.innerHTML = `<div class="loc-map-fallback"><p>${esc(t('location.fallback'))}</p></div>`;
+      return;
+    }
+    map = L.map(el, {
+      center: [lat, lng], zoom, minZoom: 3, maxZoom: 19,
+      /* scroll-safe: the wheel never zooms by itself, and on touch screens one finger never pans until the map is tapped */
+      scrollWheelZoom: false, dragging: !COARSE, touchZoom: true, doubleClickZoom: true, boxZoom: false, keyboard: true,
+      /* zoomSnap 1: always rest on whole zoom levels so tiles render 1:1 (fractional zoom scales tiles and blurs labels) */
+      zoomControl: false, attributionControl: true, zoomSnap: 1, zoomDelta: 1,
+    });
+    L.control.zoom({ position: 'topright', zoomInTitle: '+', zoomOutTitle: '−' }).addTo(map);
+    const Recenter = L.Control.extend({
+      options: { position: 'topright' },
+      onAdd() {
+        const box = L.DomUtil.create('div', 'leaflet-bar');
+        recenterBtn = L.DomUtil.create('button', 'loc-recenter', box);
+        recenterBtn.type = 'button';
+        recenterBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+        recenterBtn.title = t('location.recenter');
+        recenterBtn.setAttribute('aria-label', t('location.recenter'));
+        L.DomEvent.disableClickPropagation(box);
+        L.DomEvent.on(recenterBtn, 'click', () => map.setView([lat, lng], zoom));
+        return box;
+      },
+    });
+    new Recenter().addTo(map);
+
+    /* desktop: plain wheel scrolls the page (hint shown); Ctrl/⌘ + wheel or trackpad pinch zooms the map */
+    let wheelLock = 0;
+    el.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey)) { if (hintKey !== 'hintActive') showHint('hintWheel'); return; }
+      e.preventDefault(); e.stopPropagation();
+      const now = performance.now();
+      if (now - wheelLock < 220) return;
+      wheelLock = now;
+      map.setZoomAround(map.mouseEventToContainerPoint(e), map.getZoom() + (e.deltaY < 0 ? 1 : -1));
+    }, { passive: false });
+
+    if (COARSE) {
+      /* one-finger touch: let the page scroll and show how to interact; two fingers: Leaflet pinch-zoom */
+      el.addEventListener('touchstart', (e) => { if (!active && e.touches.length === 1) showHint('hintTouch', 2200); }, { passive: true });
+      map.on('click', () => setActive(true));
+      document.addEventListener('pointerdown', (e) => { if (active && !mapCard.contains(e.target)) setActive(false); }, true);
+      new IntersectionObserver(([e]) => { if (!e.isIntersecting) setActive(false); }).observe(el);
+    }
+    /* OpenStreetMap standard tiles (no API key), unfiltered for crisp, high-contrast streets & landmarks.
+       (CARTO Positron/Voyager now return "API KEY REQUIRED" watermarked tiles without a key.) */
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    }).addTo(map);
+    map.attributionControl.setPrefix(false);
+    const icon = L.divIcon({
+      className: 'loc-pin', iconSize: [40, 52], iconAnchor: [20, 50], popupAnchor: [0, -46],
+      html: '<svg viewBox="0 0 40 52" aria-hidden="true"><path d="M20 51s17-15.6 17-30.5C37 10.3 29.4 2.5 20 2.5S3 10.3 3 20.5C3 35.4 20 51 20 51z" fill="#2563c9" stroke="#fff" stroke-width="2.5"/><circle cx="20" cy="20" r="7" fill="#fff"/></svg>',
+    });
+    marker = L.marker([lat, lng], { icon, keyboard: true, title: t('location.popupTitle') }).addTo(map)
+      .bindPopup(popupHtml(), { autoPan: false, closeButton: true, maxWidth: 220 });
+  };
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { io.disconnect(); build(); } }, { rootMargin: '400px 0px' });
+    io.observe(el);
+  } else build();
   langHooks.push(() => {
     copyLbl.textContent = t('location.copy');
     renderHours();
+    if (recenterBtn) { recenterBtn.title = t('location.recenter'); recenterBtn.setAttribute('aria-label', t('location.recenter')); }
+    if (hintKey) hint.textContent = t(`location.${hintKey}`);
+    if (marker) { marker.setPopupContent(popupHtml()); marker.options.title = t('location.popupTitle'); }
   });
 }
 
